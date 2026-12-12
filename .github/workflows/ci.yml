@@ -24,6 +24,9 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+            - name: Validate GitHub Actions workflows
+              run: bash scripts/lint-workflows.sh
+
             - name: Setup
               uses: ./.github/actions/setup
 
@@ -171,7 +174,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 60
         env:
-            RN_WORK_DIR: ${{ runner.temp }}/filehash-rn089-android
+            RN_WORK_DIR: ${{ github.workspace }}/.tmp/filehash-rn089-android
             RN_VERSION: 0.89.0
             RN_CLI_VERSION: 21.1.2
         steps:
@@ -602,7 +605,6 @@ jobs:
                   path: ${{ runner.temp }}/ios-spm-*.log
 
             - name: Install clean React Native 0.89 iOS consumer
-              if: ${{ !cancelled() }}
               id: rn089
               if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
               env:
