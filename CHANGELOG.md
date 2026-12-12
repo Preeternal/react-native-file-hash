@@ -1,6 +1,6 @@
 # Releases
 
-## v3.0.3 (Unreleased) — AGP 9 compatibility
+## v3.0.3 — AGP 9 compatibility
 
 ### Android / AGP
 

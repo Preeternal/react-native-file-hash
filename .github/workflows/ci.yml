@@ -416,7 +416,7 @@ jobs:
         timeout-minutes: 240
         strategy:
             fail-fast: false
-            max-parallel: 1
+            max-parallel: 2
             matrix:
                 include:
                     - xcode: latest-stable
@@ -489,13 +489,17 @@ jobs:
                   if-no-files-found: warn
                   path: ${{ runner.temp }}/ios-build-${{ matrix.xcode }}.log
 
-            - name: Install Zig for CocoaPods (latest Xcode)
-              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+            - name: Install Zig for iOS engine checks
+              if: ${{ !cancelled() }}
               uses: ./.github/actions/setup-zig
 
-            - name: Build Zig prebuilt for iOS (latest Xcode)
-              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
-              run: ./scripts/build-zig-ios.sh
+            - name: Build Zig prebuilt for iOS engine checks
+              if: ${{ !cancelled() }}
+              run: |
+                  ./scripts/build-zig-ios.sh
+                  test -s third_party/zig-files-hash-prebuilt/ios/ZigFilesHash.xcframework/Info.plist
+                  test -s third_party/zig-files-hash-prebuilt/ios/ZigFilesHash.xcframework/ios-arm64/libzig_files_hash.a
+                  test -s third_party/zig-files-hash-prebuilt/ios/ZigFilesHash.xcframework/ios-arm64_x86_64-simulator/libzig_files_hash.a
 
             - name: Install CocoaPods for Zig (latest Xcode)
               if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
@@ -631,10 +635,6 @@ jobs:
             - name: Build Zig prebuilts for Android
               if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
               run: ./scripts/build-zig-android.sh
-
-            - name: Build Zig prebuilts for iOS
-              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
-              run: ./scripts/build-zig-ios.sh
 
             - name: Build Zig prebuilts for macOS
               if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
