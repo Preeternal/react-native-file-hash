@@ -84,7 +84,7 @@
         "prepare": "bob build",
         "prepack": "git submodule update --init --recursive",
         "typecheck": "tsc -p tsconfig.build.json && yarn example typecheck",
-        "lint": "eslint \"**/*.{js,ts,tsx}\"",
+        "lint": "eslint \"**/*.{js,cjs,ts,tsx}\"",
         "test": "jest",
         "release": "release-it --only-version",
         "check:16kb": "cd example/android && ./gradlew :app:assembleRelease && cd ../.. && bash scripts/check-16kb.sh",

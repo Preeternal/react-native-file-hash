@@ -24,8 +24,19 @@ export default defineConfig([
         },
     },
     {
+        files: ['**/*.cjs'],
+        languageOptions: {
+            ecmaVersion: 'latest',
+            sourceType: 'commonjs',
+            parserOptions: {
+                sourceType: 'commonjs',
+            },
+        },
+    },
+    {
         ignores: [
             'eslint.config.mjs',
+            '.yarn/releases/',
             'node_modules/',
             'lib/',
             'example/dist/',

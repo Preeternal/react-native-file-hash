@@ -1,39 +1,38 @@
-buildscript {
-  ext.FileHash = [
-    kotlinVersion: "2.0.21",
-    minSdkVersion: 24,
-    compileSdkVersion: 36,
-    targetSdkVersion: 36,
-    ndkVersion: "27.1.12297006"
-  ]
+ext.FileHash = [
+  minSdkVersion: 24,
+  compileSdkVersion: 36,
+  targetSdkVersion: 36,
+  ndkVersion: "27.1.12297006"
+]
 
-  ext.getExtOrDefault = { prop ->
-    if (rootProject.ext.has(prop)) {
-      return rootProject.ext.get(prop)
-    }
-
-    return FileHash[prop]
+ext.getExtOrDefault = { prop ->
+  if (rootProject.ext.has(prop)) {
+    return rootProject.ext.get(prop)
   }
 
-  repositories {
-    google()
-    mavenCentral()
-  }
-
-  dependencies {
-    classpath "com.android.tools.build:gradle:8.7.2"
-    // noinspection DifferentKotlinGradleVersion
-    classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${getExtOrDefault('kotlinVersion')}"
-  }
+  return FileHash[prop]
 }
 
 
 apply plugin: "com.android.library"
-// AGP 9 ships built-in Kotlin support and registers the `kotlin` extension
-// itself. Applying the Kotlin plugin on top of it fails configuration with
-// "Cannot add extension with name 'kotlin'". Only apply it when nothing has
-// registered that extension yet.
-if (project.extensions.findByName('kotlin') == null) {
+// AGP 9 compiles Kotlin itself by default. AGP 8 and consumers that explicitly
+// opt out still need the legacy Kotlin Gradle plugin.
+def shouldApplyKotlinPlugin() {
+  def agpMajorVersion = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger()
+  if (agpMajorVersion <= 8) {
+    return true
+  }
+
+  // AGP 9 can enable built-in Kotlin for this module after a global opt-out.
+  if (pluginManager.hasPlugin("com.android.built-in-kotlin")) {
+    return false
+  }
+
+  def builtInKotlin = providers.gradleProperty("android.builtInKotlin").orNull
+  return builtInKotlin != null && !builtInKotlin.toBoolean()
+}
+
+if (shouldApplyKotlinPlugin()) {
   apply plugin: "kotlin-android"
 }
 
@@ -63,11 +62,11 @@ android {
   namespace "com.preeternal.filehash"
 
   ndkVersion getExtOrDefault("ndkVersion")
-  compileSdkVersion getExtOrDefault("compileSdkVersion")
+  compileSdk = getExtOrDefault("compileSdkVersion")
 
   defaultConfig {
-    minSdkVersion getExtOrDefault("minSdkVersion")
-    targetSdkVersion getExtOrDefault("targetSdkVersion")
+    minSdk = getExtOrDefault("minSdkVersion")
+    targetSdk = getExtOrDefault("targetSdkVersion")
     buildConfigField "String", "FILE_HASH_ENGINE", "\"${fileHashEngine}\""
     buildConfigField "String", "FILE_HASH_ZIG_CORE_VERSION", "\"${zigCoreVersion}\""
 

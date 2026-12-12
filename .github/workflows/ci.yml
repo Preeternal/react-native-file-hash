@@ -22,7 +22,7 @@ jobs:
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
@@ -38,7 +38,7 @@ jobs:
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
@@ -46,12 +46,15 @@ jobs:
             - name: Run unit tests
               run: yarn test --maxWorkers=2 --coverage --watchman=false
 
+            - name: Test consumer smoke runners
+              run: node --test scripts/__tests__/ci-rn089.test.cjs
+
     build-library:
         runs-on: ubuntu-latest
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
@@ -70,7 +73,7 @@ jobs:
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
@@ -149,7 +152,7 @@ jobs:
 
             - name: Upload Expo prebuild diagnostics (${{ matrix.engine }})
               if: always()
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: expo-prebuild-${{ matrix.engine }}-diagnostics
                   if-no-files-found: warn
@@ -164,36 +167,53 @@ jobs:
               if: always()
               run: rm -rf "$EXPO_WORK_DIR"
 
-    verify-packaged-artifacts:
-        runs-on: macos-latest
-
+    react-native-089-smoke:
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        env:
+            RN_WORK_DIR: ${{ runner.temp }}/filehash-rn089-android
+            RN_VERSION: 0.89.0
+            RN_CLI_VERSION: 21.1.2
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - name: Setup
               uses: ./.github/actions/setup
-
-            - name: Install Zig
-              uses: ./.github/actions/setup-zig
-
-            - name: Build Zig prebuilts for Android
-              run: ./scripts/build-zig-android.sh
-
-            - name: Build Zig prebuilts for iOS
-              run: ./scripts/build-zig-ios.sh
-
-            - name: Build Zig prebuilts for macOS
-              run: ./scripts/build-zig-macos.sh
-
-            - name: Build Zig prebuilts for Windows
-              run: ./scripts/build-zig-windows.sh
-
-            - name: Build package
-              run: yarn prepare
-
-            - name: Verify packaged artifacts
-              run: yarn check:packaged-artifacts
+            - name: Install JDK
+              uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+              with:
+                  distribution: zulu
+                  java-version: '17'
+            - name: Install clean RN 0.89 consumer
+              run: bash scripts/ci-rn089-init.sh
+            - name: Enable KVM
+              run: |
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+                  sudo udevadm settle --timeout=30
+                  sudo chmod a+rw /dev/kvm
+                  test -r /dev/kvm && test -w /dev/kvm
+            - name: Run RN 0.89 native hash smoke
+              uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+              with:
+                  api-level: 35
+                  target: google_apis
+                  arch: x86_64
+                  profile: pixel_2
+                  emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+                  disable-animations: true
+                  script: bash "$GITHUB_WORKSPACE/scripts/ci-rn089-android-smoke.sh"
+            - name: Upload RN 0.89 Android diagnostics
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: rn089-android-diagnostics
+                  if-no-files-found: warn
+                  path: |
+                      ${{ env.RN_WORK_DIR }}/*.log
+                      ${{ env.RN_WORK_DIR }}/*.xml
+                      ${{ env.RN_WORK_DIR }}/*config.json
 
     build-android:
         runs-on: ubuntu-latest
@@ -203,13 +223,13 @@ jobs:
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
 
             - name: Cache turborepo for Android
-              uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ${{ env.TURBO_CACHE_DIR }}
                   key: ${{ runner.os }}-turborepo-android-${{ hashFiles('yarn.lock', 'turbo.json', '.gitmodules') }}
@@ -226,7 +246,7 @@ jobs:
 
             - name: Install JDK
               if: env.turbo_cache_hit != 1
-              uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+              uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
               with:
                   distribution: 'zulu'
                   java-version: '17'
@@ -238,7 +258,7 @@ jobs:
 
             - name: Cache Gradle
               if: env.turbo_cache_hit != 1
-              uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       ~/.gradle/wrapper
@@ -258,19 +278,35 @@ jobs:
 
     test-android-native-jvm:
         runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - mode: built-in
+                      builtin: 'true'
+                      newdsl: 'true'
+                      module: 'false'
+                    - mode: legacy-opt-out
+                      builtin: 'false'
+                      newdsl: 'false'
+                      module: 'false'
+                    - mode: module-opt-in
+                      builtin: 'false'
+                      newdsl: 'false'
+                      module: 'true'
 
         env:
             ORG_GRADLE_PROJECT_react_native_file_hash_engine: native
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
 
             - name: Install JDK
-              uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+              uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
               with:
                   distribution: 'zulu'
                   java-version: '17'
@@ -280,7 +316,7 @@ jobs:
                   /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
 
             - name: Cache Gradle
-              uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       ~/.gradle/wrapper
@@ -293,7 +329,12 @@ jobs:
             - name: Run Android JVM unit tests (native engine)
               run: |
                   cd example/android
-                  ./gradlew :preeternal_react-native-file-hash:testDebugUnitTest --no-daemon --console=plain -Preact_native_file_hash_engine=native
+                  ./gradlew :preeternal_react-native-file-hash:testDebugUnitTest --no-daemon --console=plain \
+                    --init-script ../../scripts/check-agp-kotlin.init.gradle \
+                    -Preact_native_file_hash_engine=native \
+                    -Pandroid.builtInKotlin=${{ matrix.builtin }} \
+                    -Pandroid.newDsl=${{ matrix.newdsl }} \
+                    -PfileHashModuleKotlin=${{ matrix.module }}
 
     build-android-zig:
         runs-on: ubuntu-latest
@@ -304,13 +345,13 @@ jobs:
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
 
             - name: Cache turborepo for Android (zig)
-              uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ${{ env.TURBO_CACHE_DIR }}
                   key: ${{ runner.os }}-turborepo-android-zig-${{ hashFiles('yarn.lock', 'turbo.json', '.gitmodules') }}
@@ -327,7 +368,7 @@ jobs:
 
             - name: Install JDK
               if: env.turbo_cache_hit != 1
-              uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+              uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
               with:
                   distribution: 'zulu'
                   java-version: '17'
@@ -343,7 +384,7 @@ jobs:
 
             - name: Cache Gradle
               if: env.turbo_cache_hit != 1
-              uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
                       ~/.gradle/wrapper
@@ -366,53 +407,59 @@ jobs:
             - name: Verify 16KB page alignment (zig)
               run: bash scripts/check-16kb.sh
 
-    build-ios:
-        runs-on: macos-latest
+    build-apple:
+        name: Apple checks (Xcode ${{ matrix.xcode }})
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 240
+        strategy:
+            fail-fast: false
+            max-parallel: 1
+            matrix:
+                include:
+                    - xcode: latest-stable
+                      runner: macos-latest
+                    - xcode: '26.2'
+                      runner: macos-15
 
         env:
-            XCODE_VERSION: 26
-            TURBO_CACHE_DIR: .turbo/ios
+            XCODE_VERSION: ${{ matrix.xcode }}
+            TURBO_CACHE_DIR: .turbo/ios-${{ matrix.xcode }}
+            RCT_REMOVE_LEGACY_ARCH: 1
             RCT_USE_RN_DEP: 1
             RCT_USE_PREBUILT_RNCORE: 1
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
 
             - name: Cache turborepo for iOS
-              uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+              if: ${{ !cancelled() }}
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ${{ env.TURBO_CACHE_DIR }}
-                  key: ${{ runner.os }}-turborepo-ios-${{ hashFiles('yarn.lock', 'turbo.json', '.gitmodules') }}
+                  key: ${{ runner.os }}-${{ matrix.runner }}-turborepo-ios-${{ matrix.xcode }}-${{ hashFiles('yarn.lock') }}
                   restore-keys: |
-                      ${{ runner.os }}-turborepo-ios-
-
-            - name: Check turborepo cache for iOS
-              run: |
-                  TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:ios --filter=@preeternal/react-native-file-hash-example --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.task === 'build:ios').cache.status")
-
-                  if [[ $TURBO_CACHE_STATUS == "HIT" ]]; then
-                    echo "turbo_cache_hit=1" >> $GITHUB_ENV
-                  fi
+                      ${{ runner.os }}-${{ matrix.runner }}-turborepo-ios-${{ matrix.xcode }}-
 
             - name: Use appropriate Xcode version
-              if: env.turbo_cache_hit != 1
+              if: ${{ !cancelled() }}
               uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
               with:
                   xcode-version: ${{ env.XCODE_VERSION }}
 
             - name: Run native Swift unit tests
+              if: ${{ !cancelled() }}
               run: |
                   CLANG_MODULE_CACHE_PATH="$RUNNER_TEMP/clang-module-cache" \
                   SWIFT_MODULECACHE_PATH="$RUNNER_TEMP/swift-module-cache" \
                   FILE_HASH_SWIFT_TESTS=1 \
                   swift test
 
-            - name: Install cocoapods
-              if: env.turbo_cache_hit != 1 && steps.cocoapods-cache.outputs.cache-hit != 'true'
+            - name: Install CocoaPods
+              if: ${{ !cancelled() }}
               run: |
                   cd example
                   bundle install
@@ -420,124 +467,206 @@ jobs:
                   bundle exec pod install --project-directory=ios
 
             - name: Build example for iOS
+              if: ${{ !cancelled() }}
               run: |
-                  yarn turbo run build:ios --filter=@preeternal/react-native-file-hash-example --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+                  set -euo pipefail
+                  IOS_BUILD_LOG="$RUNNER_TEMP/ios-build-${{ matrix.xcode }}.log"
+                  if ! yarn turbo run build:ios --filter=@preeternal/react-native-file-hash-example --cache-dir="${{ env.TURBO_CACHE_DIR }}" 2>&1 | tee "$IOS_BUILD_LOG"; then
+                    echo "::group::First iOS errors"
+                    grep -nE " error: |fatal error:|Command PhaseScriptExecution failed|No such file|cannot find type " "$IOS_BUILD_LOG" | head -n 80 || true
+                    echo "::endgroup::"
+                    exit 1
+                  fi
 
-    build-ios-spm:
-        runs-on: macos-latest
-        strategy:
-            fail-fast: false
-            matrix:
-                engine: [native, zig]
-
-        env:
-            XCODE_VERSION: 26
-            RCT_USE_RN_DEP: 1
-            RCT_USE_PREBUILT_RNCORE: 1
-
-        steps:
-            - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-
-            - name: Setup
-              uses: ./.github/actions/setup
-
-            - name: Use appropriate Xcode version
-              uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+            - name: Upload iOS build log
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  xcode-version: ${{ env.XCODE_VERSION }}
+                  name: ios-build-log-${{ matrix.xcode }}
+                  if-no-files-found: warn
+                  path: ${{ runner.temp }}/ios-build-${{ matrix.xcode }}.log
 
-            - name: Cache React Native SwiftPM artifacts (${{ matrix.engine }})
-              uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+            - name: Install Zig for CocoaPods (latest Xcode)
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              uses: ./.github/actions/setup-zig
+
+            - name: Build Zig prebuilt for iOS (latest Xcode)
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              run: ./scripts/build-zig-ios.sh
+
+            - name: Install CocoaPods for Zig (latest Xcode)
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              env:
+                  ZFH_ENGINE: zig
+              run: |
+                  cd example
+                  bundle install
+                  bundle exec pod deintegrate ios/FileHashExample.xcodeproj
+                  bundle exec pod install --project-directory=ios
+
+            - name: Build example for iOS with Zig (latest Xcode)
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              env:
+                  ZFH_ENGINE: zig
+                  TURBO_CACHE_DIR: .turbo/ios-${{ matrix.xcode }}-zig
+              run: |
+                  set -euo pipefail
+                  yarn turbo run build:ios --filter=@preeternal/react-native-file-hash-example --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+            - name: Cache React Native SwiftPM artifacts (${{ matrix.xcode }})
+              if: ${{ !cancelled() }}
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ~/Library/Caches/ReactNative/spm-artifacts
-                  key: ${{ runner.os }}-react-native-spm-${{ matrix.engine }}-${{ hashFiles('example/package.json', 'Package.swift', 'yarn.lock', '.yarn/patches/**') }}
+                  key: ${{ runner.os }}-${{ matrix.runner }}-react-native-spm-${{ matrix.xcode }}-${{ hashFiles('example/package.json', 'Package.swift', 'yarn.lock', '.yarn/patches/**') }}
                   restore-keys: |
-                      ${{ runner.os }}-react-native-spm-${{ matrix.engine }}-
+                      ${{ runner.os }}-${{ matrix.runner }}-react-native-spm-${{ matrix.xcode }}-
 
-            - name: Install CocoaPods
+            - name: Install CocoaPods before SwiftPM conversion
+              if: ${{ !cancelled() }}
               run: |
                   cd example
                   bundle install
                   bundle exec pod repo update --verbose
                   bundle exec pod install --project-directory=ios
 
-            - name: Set up SwiftPM
+            - name: Build SwiftPM example for native and Zig engines
+              if: ${{ !cancelled() }}
               run: |
-                  plutil -insert ZFHEngine -string "${{ matrix.engine }}" \
-                    example/ios/FileHashExample/Info.plist
-                  cd example
-                  bundle exec pod deintegrate ios/FileHashExample.xcodeproj
-                  npx react-native spm add --yes
+                  set -euo pipefail
+                  overall_status=0
 
-            - name: Build example for iOS with SwiftPM (${{ matrix.engine }})
-              run: |
-                  IOS_BUILD_LOG="$RUNNER_TEMP/ios-spm-${{ matrix.engine }}-build.log"
-                  if ! xcodebuild \
-                    -project example/ios/FileHashExample.xcodeproj \
-                    -scheme FileHashExample \
-                    -configuration Debug \
-                    -sdk iphonesimulator \
-                    -destination 'generic/platform=iOS Simulator' \
-                    -derivedDataPath example/ios/build/DerivedData \
-                    COMPILER_INDEX_STORE_ENABLE=NO \
-                    DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING=YES \
-                    CODE_SIGNING_ALLOWED=NO \
-                    CODE_SIGNING_REQUIRED=NO \
-                    build 2>&1 | tee "$IOS_BUILD_LOG"; then
-                    grep -n -m 30 -E 'error:|fatal error:' "$IOS_BUILD_LOG" || true
-                    exit 1
-                  fi
+                  for engine in native zig; do
+                    echo "Building SwiftPM engine: $engine"
 
-            - name: Verify SwiftPM integration (${{ matrix.engine }})
-              run: |
-                  test -f example/ios/FileHashExample.xcodeproj/.spm-injected.json
-                  test -f example/ios/ReactNativeSPM/ReactNativeSPM.xcconfig
-                  test -f example/ios/ReactNativeSPM/Scripts/sync-autolinking.sh
-                  test -f example/ios/ReactNativeSPM/Scripts/embed-flavored-frameworks.sh
+                    if [[ "$engine" == native ]]; then
+                      plutil -remove ZFHEngine example/ios/FileHashExample/Info.plist || true
+                      if ! (cd example && bundle exec pod deintegrate ios/FileHashExample.xcodeproj && cd ios && npx react-native spm add --yes); then
+                        echo "SwiftPM setup failed for $engine"
+                        overall_status=1
+                        continue
+                      fi
+                    else
+                      if ! plutil -replace ZFHEngine -string zig example/ios/FileHashExample/Info.plist; then
+                        if ! plutil -insert ZFHEngine -string zig example/ios/FileHashExample/Info.plist; then
+                          echo "SwiftPM engine selection failed for $engine"
+                          overall_status=1
+                          continue
+                        fi
+                      fi
+                      if ! (cd example/ios && npx react-native spm update --yes); then
+                        echo "SwiftPM setup failed for $engine"
+                        overall_status=1
+                        continue
+                      fi
+                    fi
 
+                    IOS_BUILD_LOG="$RUNNER_TEMP/ios-spm-${engine}-${{ matrix.xcode }}.log"
+                    if ! xcodebuild \
+                      -project example/ios/FileHashExample.xcodeproj \
+                      -scheme FileHashExample \
+                      -configuration Debug \
+                      -sdk iphonesimulator \
+                      -destination 'generic/platform=iOS Simulator' \
+                      -derivedDataPath "example/ios/build/DerivedData-$engine" \
+                      COMPILER_INDEX_STORE_ENABLE=NO \
+                      DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING=YES \
+                      CODE_SIGNING_ALLOWED=NO \
+                      CODE_SIGNING_REQUIRED=NO \
+                      build 2>&1 | tee "$IOS_BUILD_LOG"; then
+                      echo "::group::First iOS SwiftPM errors ($engine)"
+                      grep -nE " error: |fatal error:|Command PhaseScriptExecution failed|No such file|cannot find type " "$IOS_BUILD_LOG" | head -n 80 || true
+                      echo "::endgroup::"
+                      overall_status=1
+                    fi
 
-    build-macos-example:
-        runs-on: macos-latest
+                    for required_file in \
+                      example/ios/FileHashExample.xcodeproj/.spm-injected.json \
+                      example/ios/ReactNativeSPM/ReactNativeSPM.xcconfig \
+                      example/ios/ReactNativeSPM/Scripts/sync-autolinking.sh \
+                      example/ios/ReactNativeSPM/Scripts/embed-flavored-frameworks.sh; do
+                      if [[ ! -f "$required_file" ]]; then
+                        echo "Missing SwiftPM integration file for $engine: $required_file"
+                        overall_status=1
+                      fi
+                    done
+                  done
 
-        env:
-            XCODE_VERSION: 26
+                  exit "$overall_status"
 
-        steps:
-            - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-
-            - name: Setup
-              uses: ./.github/actions/setup
-
-            - name: Test smoke runner
-              run: node --test scripts/__tests__/run-macos-smoke.test.cjs
-
-            - name: Use appropriate Xcode version
-              uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+            - name: Upload iOS SwiftPM build logs
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  xcode-version: ${{ env.XCODE_VERSION }}
+                  name: ios-spm-build-logs-${{ matrix.xcode }}
+                  if-no-files-found: warn
+                  path: ${{ runner.temp }}/ios-spm-*.log
 
-            - name: Install Zig
-              uses: ./.github/actions/setup-zig
+            - name: Install clean React Native 0.89 iOS consumer
+              if: ${{ !cancelled() }}
+              id: rn089
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              env:
+                  RN_WORK_DIR: ${{ runner.temp }}/filehash-rn089-ios
+                  RN_VERSION: 0.89.0
+                  RN_CLI_VERSION: 21.1.2
+              run: bash scripts/ci-rn089-init.sh
 
-            - name: Build Zig prebuilt for macOS
+            - name: Build RN 0.89 with CocoaPods and SwiftPM (native and Zig)
+              if: ${{ !cancelled() && steps.rn089.outcome == 'success' }}
+              env:
+                  RN_WORK_DIR: ${{ runner.temp }}/filehash-rn089-ios
+              run: bash scripts/ci-rn089-ios.sh
+
+            - name: Upload RN 0.89 iOS diagnostics
+              if: ${{ always() && matrix.xcode == 'latest-stable' }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: rn089-ios-diagnostics
+                  path: |
+                      ${{ runner.temp }}/filehash-rn089-ios/*.log
+                      ${{ runner.temp }}/filehash-rn089-ios/*config.json
+                  if-no-files-found: warn
+            - name: Build Zig prebuilts for Android
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              run: ./scripts/build-zig-android.sh
+
+            - name: Build Zig prebuilts for iOS
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              run: ./scripts/build-zig-ios.sh
+
+            - name: Build Zig prebuilts for macOS
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
               run: ./scripts/build-zig-macos.sh
 
+            - name: Build Zig prebuilts for Windows
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              run: ./scripts/build-zig-windows.sh
+
+            - name: Build package
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              run: yarn prepare
+
+            - name: Verify packaged artifacts
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              run: yarn check:packaged-artifacts
+            - name: Test smoke runner
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
+              run: node --test scripts/__tests__/run-macos-smoke.test.cjs
+
             - name: Install CocoaPods
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
               working-directory: examples/macos
               run: |
                   bundle install
-                  bundle exec pod install --project-directory=macos
-
-            - name: Build package
-              run: yarn prepare
+                  env -u RCT_REMOVE_LEGACY_ARCH -u RCT_USE_RN_DEP -u RCT_USE_PREBUILT_RNCORE \
+                    bundle exec pod install --project-directory=macos
 
             - name: Build macOS Release smoke bundle
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
               working-directory: examples/macos/macos
               run: |
                   set -o pipefail
-                  xcodebuild \
+                  env -u RCT_REMOVE_LEGACY_ARCH -u RCT_USE_RN_DEP -u RCT_USE_PREBUILT_RNCORE xcodebuild \
                     -workspace FileHashMacOSExample.xcworkspace \
                     -scheme FileHashMacOSExample-macOS \
                     -configuration Release \
@@ -550,6 +679,7 @@ jobs:
                     build 2>&1 | tee "$RUNNER_TEMP/macos-build.log"
 
             - name: Run Release JS hash smoke test
+              if: ${{ !cancelled() && matrix.xcode == 'latest-stable' }}
               working-directory: examples/macos/macos
               run: |
                   set -euo pipefail
@@ -559,8 +689,8 @@ jobs:
                   bash ../../../scripts/run-macos-smoke.sh "$app_binary" "$smoke_log"
 
             - name: Upload macOS diagnostics
-              if: always()
-              uses: actions/upload-artifact@v4
+              if: always() && matrix.xcode == 'latest-stable'
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: macos-example-diagnostics
                   if-no-files-found: warn
@@ -573,7 +703,7 @@ jobs:
 
         steps:
             - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup
               uses: ./.github/actions/setup
@@ -625,7 +755,7 @@ jobs:
 
             - name: Upload Windows diagnostics
               if: always()
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: windows-example-diagnostics
                   if-no-files-found: warn
@@ -635,62 +765,3 @@ jobs:
                       examples/windows/windows/**/msbuild*.err
                       examples/windows/windows/**/msbuild*.wrn
                       examples/windows/windows/**/msbuild*.binlog
-
-    build-ios-zig:
-        runs-on: macos-latest
-
-        env:
-            XCODE_VERSION: 26
-            TURBO_CACHE_DIR: .turbo/ios-zig
-            RCT_USE_RN_DEP: 1
-            RCT_USE_PREBUILT_RNCORE: 1
-            ZFH_ENGINE: zig
-
-        steps:
-            - name: Checkout
-              uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-
-            - name: Setup
-              uses: ./.github/actions/setup
-
-            - name: Cache turborepo for iOS (zig)
-              uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-              with:
-                  path: ${{ env.TURBO_CACHE_DIR }}
-                  key: ${{ runner.os }}-turborepo-ios-zig-${{ hashFiles('yarn.lock', 'turbo.json', '.gitmodules') }}
-                  restore-keys: |
-                      ${{ runner.os }}-turborepo-ios-zig-
-
-            - name: Check turborepo cache for iOS (zig)
-              run: |
-                  TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:ios --filter=@preeternal/react-native-file-hash-example --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.task === 'build:ios').cache.status")
-
-                  if [[ $TURBO_CACHE_STATUS == "HIT" ]]; then
-                    echo "turbo_cache_hit=1" >> $GITHUB_ENV
-                  fi
-
-            - name: Use appropriate Xcode version
-              if: env.turbo_cache_hit != 1
-              uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-              with:
-                  xcode-version: ${{ env.XCODE_VERSION }}
-
-            - name: Install Zig
-              if: env.turbo_cache_hit != 1
-              uses: ./.github/actions/setup-zig
-
-            - name: Build Zig prebuilts for iOS
-              if: env.turbo_cache_hit != 1
-              run: ./scripts/build-zig-ios.sh
-
-            - name: Install cocoapods
-              if: env.turbo_cache_hit != 1 && steps.cocoapods-cache.outputs.cache-hit != 'true'
-              run: |
-                  cd example
-                  bundle install
-                  bundle exec pod repo update --verbose
-                  bundle exec pod install --project-directory=ios
-
-            - name: Build example for iOS (zig)
-              run: |
-                  yarn turbo run build:ios --filter=@preeternal/react-native-file-hash-example --cache-dir="${{ env.TURBO_CACHE_DIR }}"

@@ -1,5 +1,21 @@
 # Releases
 
+## v3.0.3 (Unreleased) — AGP 9 compatibility
+
+### Android / AGP
+
+- Removed hard-coded AGP and Kotlin Gradle Plugin pins from the library so the
+  consuming app supplies its compatible toolchain.
+- Skip `kotlin-android` when AGP 9's built-in Kotlin is enabled globally or
+  already enabled for the library module. Keep the legacy fallback for AGP 8
+  and AGP 9 opt-outs.
+- Migrated the library Android DSL to the modern `compileSdk`, `minSdk`, and
+  `targetSdk` properties.
+- Updated the example to AGP `9.2.1`, Gradle `9.4.1`, built-in Kotlin and the
+  modern Android DSL (`compileSdk`, `minSdk`, and `targetSdk`).
+
+---
+
 ## v3.0.2 — Zig core v0.0.8
 
 ### Changed

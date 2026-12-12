@@ -1,0 +1,14 @@
+// Consumer-side opt-in must happen before the library's build.gradle runs.
+gradle.beforeProject { target ->
+  if (target == target.rootProject &&
+      target.providers.gradleProperty("fileHashModuleKotlin").orNull == "true") {
+    target.buildscript.repositories.google()
+    target.buildscript.dependencies.add("classpath",
+      "com.android.built-in-kotlin:com.android.built-in-kotlin.gradle.plugin:9.2.1")
+  }
+  if (target.name == "preeternal_react-native-file-hash" &&
+      target.providers.gradleProperty("fileHashModuleKotlin").orNull == "true") {
+    target.pluginManager.apply("com.android.library")
+    target.pluginManager.apply("com.android.built-in-kotlin")
+  }
+}
