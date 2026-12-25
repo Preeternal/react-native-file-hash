@@ -766,8 +766,8 @@ jobs:
                   yarn workspace @preeternal/react-native-file-hash-windows-example windows --release --arch x64 --no-deploy --no-packager --msbuildprops $msbuildProps
 
             - name: Register Windows app layout
-              shell: pwsh
-              run: yarn workspace @preeternal/react-native-file-hash-windows-example windows --release --arch x64 --no-build --no-launch --no-packager --deploy-from-layout
+              shell: powershell
+              run: ./scripts/register-windows-layout.ps1
 
             - name: Run Release JS hash smoke test
               shell: pwsh
