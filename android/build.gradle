@@ -43,20 +43,15 @@ def resolvePackageEngine() {
     throw new GradleException("Unable to locate FileHash engine config: ${configScript}")
   }
 
-  def process = new ProcessBuilder(
-    nodeBinary,
-    configScript.absolutePath,
-    "--app-root",
-    appRoot.absolutePath,
-    "--platform",
-    "android"
-  ).redirectErrorStream(true).start()
-  def output = process.inputStream.getText("UTF-8").trim()
-  def exitCode = process.waitFor()
-
-  if (exitCode != 0) {
-    throw new GradleException("Unable to resolve reactNativeFileHash from ${appRoot}: ${output}")
+  // Gradle tracks the resolver output as a configuration cache input.
+  def resolver = providers.exec {
+    commandLine nodeBinary, configScript.absolutePath, "--app-root", appRoot.absolutePath, "--platform", "android"
+    ignoreExitValue = true
   }
+  if (resolver.result.get().exitValue != 0) {
+    throw new GradleException("Unable to resolve reactNativeFileHash from ${appRoot}: ${resolver.standardError.asText.get().trim()}")
+  }
+  def output = resolver.standardOutput.asText.get().trim()
 
   try {
     return new JsonSlurper().parseText(output)

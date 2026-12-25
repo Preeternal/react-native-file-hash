@@ -73,7 +73,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                engine: [native, zig]
+                engine: [native, zig, split]
         env:
             EXPO_WORK_DIR: ${{ github.workspace }}/.tmp/expo-prebuild-${{ matrix.engine }}
 
@@ -86,7 +86,7 @@ jobs:
 
             - name: Expo prebuild smoke test (${{ matrix.engine }} engine)
               env:
-                  ZFH_ENGINE: ${{ matrix.engine }}
+                  ENGINE_CASE: ${{ matrix.engine }}
               run: |
                   set -euo pipefail
 
@@ -105,8 +105,17 @@ jobs:
                   const path = 'app.json';
                   const app = JSON.parse(fs.readFileSync(path, 'utf8'));
                   app.expo = app.expo || {};
+                  const split = process.env.ENGINE_CASE === 'split';
+                  if (split) {
+                    const pkg = require('./package.json');
+                    pkg.reactNativeFileHash = {
+                      engine: 'native',
+                      platforms: { android: { engine: 'zig' } },
+                    };
+                    fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+                  }
                   app.expo.plugins = [
-                    ['@preeternal/react-native-file-hash', { engine: process.env.ZFH_ENGINE }],
+                    ['@preeternal/react-native-file-hash', { engine: split ? 'zig' : process.env.ENGINE_CASE }],
                   ];
                   fs.writeFileSync(path, JSON.stringify(app, null, 2) + '\n');
                   NODE
@@ -116,8 +125,15 @@ jobs:
 
                   CI=1 npx expo prebuild --platform all --clean --no-install 2>&1 | tee "$EXPO_WORK_DIR/prebuild.log"
 
-                  grep -q "^react_native_file_hash_engine=${ZFH_ENGINE}$" android/gradle.properties
-                  grep -q "ENV\\['ZFH_ENGINE'\\] ||= '${ZFH_ENGINE}'" ios/Podfile
+                  android_engine="$ENGINE_CASE"
+                  ios_engine="$ENGINE_CASE"
+                  if [[ "$ENGINE_CASE" == split ]]; then
+                    android_engine=zig
+                    ios_engine=native
+                    grep -Fq "reactNativeFileHash.engine 'native' overrides Expo plugin engine 'zig' for ios" "$EXPO_WORK_DIR/prebuild.log"
+                  fi
+                  grep -q "^react_native_file_hash_engine=${android_engine}$" android/gradle.properties
+                  grep -Fq "ENV['ZFH_ENGINE'] ||= '${ios_engine}'" ios/Podfile
 
             - name: Print Expo prebuild diagnostics (${{ matrix.engine }})
               if: always()
