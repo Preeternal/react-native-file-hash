@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 ext.FileHash = [
   minSdkVersion: 24,
   compileSdkVersion: 36,
@@ -32,18 +34,57 @@ def shouldApplyKotlinPlugin() {
   return builtInKotlin != null && !builtInKotlin.toBoolean()
 }
 
+def resolvePackageEngine() {
+  def configScript = new File(projectDir.parentFile, "scripts/engine-config.js")
+  def appRoot = rootProject.projectDir.parentFile
+  def nodeBinary = System.getenv("NODE_BINARY") ?: "node"
+
+  if (!configScript.isFile()) {
+    throw new GradleException("Unable to locate FileHash engine config: ${configScript}")
+  }
+
+  def process = new ProcessBuilder(
+    nodeBinary,
+    configScript.absolutePath,
+    "--app-root",
+    appRoot.absolutePath,
+    "--platform",
+    "android"
+  ).redirectErrorStream(true).start()
+  def output = process.inputStream.getText("UTF-8").trim()
+  def exitCode = process.waitFor()
+
+  if (exitCode != 0) {
+    throw new GradleException("Unable to resolve reactNativeFileHash from ${appRoot}: ${output}")
+  }
+
+  try {
+    return new JsonSlurper().parseText(output)
+  } catch (Exception error) {
+    throw new GradleException("Invalid engine config output: ${output}", error)
+  }
+}
+
 if (shouldApplyKotlinPlugin()) {
   apply plugin: "kotlin-android"
 }
 
 apply plugin: "com.facebook.react"
 
-def fileHashEngine =
-  (project.findProperty("react_native_file_hash_engine")
-    ?: rootProject.findProperty("react_native_file_hash_engine")
-    ?: "native")
-    .toString()
-    .toLowerCase()
+def packageEngineSelection = resolvePackageEngine()
+def legacyEngine = project.findProperty("react_native_file_hash_engine")
+  ?: rootProject.findProperty("react_native_file_hash_engine")
+def fileHashEngine = (legacyEngine ?: packageEngineSelection.engine)
+  .toString()
+  .toLowerCase()
+
+if (legacyEngine != null && packageEngineSelection.configured &&
+    packageEngineSelection.engine != fileHashEngine) {
+  logger.warn(
+    "FileHash: react_native_file_hash_engine '${fileHashEngine}' overrides " +
+    "${packageEngineSelection.source} '${packageEngineSelection.engine}'."
+  )
+}
 
 def zigCoreVersion = "unknown"
 def zigCoreZon = file("../third_party/zig-files-hash/build.zig.zon")

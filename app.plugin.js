@@ -10,6 +10,7 @@ try {
     configPlugins = require('expo/config-plugins');
 }
 const { createRunOncePlugin, withInfoPlist, withPodfile } = configPlugins;
+const { resolvePackageEngine } = require('./scripts/engine-config');
 const withAndroidGradleProperties =
     typeof configPlugins.withAndroidGradleProperties === 'function'
         ? configPlugins.withAndroidGradleProperties
@@ -115,10 +116,32 @@ function setIosEngine(config, engine) {
     });
 }
 
+function selectEngine(appRoot, platform, props) {
+    const packageSelection = resolvePackageEngine(appRoot, platform);
+    if (!Object.prototype.hasOwnProperty.call(props, 'engine')) {
+        return packageSelection.engine;
+    }
+
+    const legacyEngine = normalizeEngine(props.engine);
+    if (
+        packageSelection.configured &&
+        packageSelection.engine !== legacyEngine
+    ) {
+        console.warn(
+            `${PLUGIN_NAME}: ${packageSelection.source} ` +
+                `'${packageSelection.engine}' overrides Expo plugin engine ` +
+                `'${legacyEngine}' for ${platform}.`
+        );
+    }
+    return packageSelection.configured ? packageSelection.engine : legacyEngine;
+}
+
 function withFileHashEngine(config, props = {}) {
-    const engine = normalizeEngine(props.engine);
-    config = setAndroidEngine(config, engine);
-    config = setIosEngine(config, engine);
+    const appRoot = config._internal?.projectRoot || process.cwd();
+    const androidEngine = selectEngine(appRoot, 'android', props);
+    const iosEngine = selectEngine(appRoot, 'ios', props);
+    config = setAndroidEngine(config, androidEngine);
+    config = setIosEngine(config, iosEngine);
     return config;
 }
 

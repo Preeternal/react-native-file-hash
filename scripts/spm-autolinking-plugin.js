@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { resolvePackageEngine } = require('./engine-config');
 
 const packageRoot = path.resolve(__dirname, '..');
 const engineKey = 'ZFHEngine';
@@ -67,7 +68,8 @@ function findInfoPlists(directory) {
     return found;
 }
 
-function selectedEngine(projectRoot) {
+function selectedEngine(projectRoot, appRoot) {
+    const packageSelection = resolvePackageEngine(appRoot, 'ios');
     const infoPlists = findInfoPlists(projectRoot);
     const selections = infoPlists
         .map((infoPlistPath) => ({
@@ -90,9 +92,22 @@ function selectedEngine(projectRoot) {
         );
     }
 
+    const legacyEngine = uniqueEngines[0];
+    if (
+        legacyEngine != null &&
+        packageSelection.configured &&
+        legacyEngine !== packageSelection.engine
+    ) {
+        console.warn(
+            `FileHash: ${engineKey} '${legacyEngine}' overrides ` +
+                `${packageSelection.source} '${packageSelection.engine}'.`
+        );
+    }
+
     return {
-        engine: uniqueEngines[0] ?? 'native',
+        engine: legacyEngine ?? packageSelection.engine,
         infoPlists,
+        appPackagePath: packageSelection.appPackagePath,
     };
 }
 
@@ -256,7 +271,10 @@ module.exports = function fileHashSpmAutolinkingPlugin(context) {
     const iosRoot =
         context.autolinking?.project?.ios?.sourceDir ||
         path.join(context.appRoot, 'ios');
-    const { engine, infoPlists } = selectedEngine(iosRoot);
+    const { engine, infoPlists, appPackagePath } = selectedEngine(
+        iosRoot,
+        context.appRoot
+    );
     const manifestRoot = path.join(
         context.outputDir,
         'plugins',
@@ -283,8 +301,11 @@ module.exports = function fileHashSpmAutolinkingPlugin(context) {
         ],
         watchPaths: [
             path.join(packageRoot, 'Package.swift'),
+            path.join(packageRoot, 'package.json'),
+            path.join(packageRoot, 'scripts', 'engine-config.js'),
             path.join(packageRoot, 'scripts', 'spm-autolinking-plugin.js'),
             ...infoPlists,
+            ...(appPackagePath ? [appPackagePath] : []),
         ],
     };
 };

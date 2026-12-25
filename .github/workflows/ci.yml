@@ -49,6 +49,9 @@ jobs:
             - name: Run unit tests
               run: yarn test --maxWorkers=2 --coverage --watchman=false
 
+            - name: Run script tests
+              run: yarn test:scripts
+
             - name: Test consumer smoke runners
               run: node --test scripts/__tests__/ci-rn089.test.cjs
 

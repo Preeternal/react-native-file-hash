@@ -1,6 +1,11 @@
 # Releases
 
-## Unreleased
+## v3.1.0 — Centralized engine configuration (Unreleased)
+
+### Changed
+
+- Added centralized engine selection through the consuming app's
+  `reactNativeFileHash` package configuration, with platform-specific overrides.
 
 ### Fixed
 
