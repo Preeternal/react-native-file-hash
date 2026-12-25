@@ -479,53 +479,64 @@ prebuilts.
 Android, CocoaPods, and SwiftPM select the engine at build time and do not link
 the other engine.
 
-### Android
+### Engine selection
 
-Set this in your app's `android/gradle.properties`:
+The recommended configuration lives in the consuming app's `package.json`:
+
+```json
+{
+  "reactNativeFileHash": {
+    "engine": "native",
+    "platforms": {
+      "android": { "engine": "zig" },
+      "ios": { "engine": "native" }
+    }
+  }
+}
+```
+
+`platforms` and each platform override are optional. When a platform override
+is absent, the global `engine` is used. If the `reactNativeFileHash` key is
+absent, `native` remains the default.
+
+Existing native settings continue to work and have higher priority than
+`package.json`. These legacy settings remain supported:
+
+Android (`android/gradle.properties`):
 
 ```properties
 react_native_file_hash_engine=zig
 ```
 
-If the property is omitted, `native` is used.
-
-Android Zig currently routes `SHA-224`, `SHA-256`, `HMAC-SHA-224`, and
-`HMAC-SHA-256` through the native pipeline in the shipped generic prebuilt
-setup to avoid ARM SHA-2 latency cliffs.
-
-### iOS with CocoaPods
-
-Set this in your app's `ios/Podfile` before `pod install`:
+CocoaPods (`ios/Podfile`):
 
 ```ruby
 ENV['ZFH_ENGINE'] ||= 'zig'
 ```
 
-If `ZFH_ENGINE` is omitted, `native` is used.
-
-### iOS with SwiftPM
-
-SwiftPM compiles and links exactly one engine. React Native's SPM autolinking
-plugin reads `ZFHEngine` from the app's `Info.plist` when it generates the
-package; if the key is absent, `native` is used.
-
-To select Zig in a bare React Native app, add:
+SwiftPM (`Info.plist`):
 
 ```xml
 <key>ZFHEngine</key>
 <string>zig</string>
 ```
 
-Use `<string>native</string>` or remove the key to select the default engine.
-Because this changes the SwiftPM dependency graph, run
-`npx react-native spm update --yes` before building to guarantee that the very
-next build uses the selected engine. In an app where SwiftPM is already set up,
-this updates the existing integration. Xcode's SPM auto-sync also watches
-existing `Info.plist` files, but Xcode can resolve the old package graph before
-the sync pre-action runs; in that case the automatically detected change takes
-effect on the following build. The generated package contains only the
-selected core. With React Native 0.88.1+, keep the generated `ReactNativeSPM/`
-directory under version control as described above.
+If an old native setting differs from `package.json`, the old setting is used
+and a warning identifies both sources. After changing the engine, refresh the
+affected native integration (`pod install`, Gradle sync/build, or
+`npx react-native spm update --yes`).
+
+The existing Expo plugin option `{ "engine": "zig" }` also works when the
+package configuration is absent. If both are present, `package.json` wins and
+the plugin reports a warning.
+
+SwiftPM compiles and links exactly one engine and generates a package containing
+only the selected core. With React Native 0.88.1+, keep the generated
+`ReactNativeSPM/` directory under version control as described above.
+
+Android Zig currently routes `SHA-224`, `SHA-256`, `HMAC-SHA-224`, and
+`HMAC-SHA-256` through the native pipeline in the shipped generic prebuilt
+setup to avoid ARM SHA-2 latency cliffs.
 
 ### macOS
 
@@ -539,23 +550,6 @@ React Native Windows support is experimental and uses the Zig engine only.
 There is no Windows native-engine switch. See
 [`examples/windows`](./examples/windows) for the isolated React Native Windows
 example and platform-specific setup notes.
-
-### Expo Engine Selection
-
-```json
-{
-  "expo": {
-    "plugins": [["@preeternal/react-native-file-hash", { "engine": "zig" }]]
-  }
-}
-```
-
-The Expo plugin sets the Android Gradle property and CocoaPods' `ZFH_ENGINE`.
-It also mirrors the selected engine to `ZFHEngine` in `Info.plist`, but Expo
-Prebuild currently uses CocoaPods on iOS. This key does not enable SwiftPM; it
-is kept for forward compatibility with React Native's SwiftPM selector.
-
-If `engine` is omitted, `native` is used.
 
 ### Engine Compatibility Notes
 

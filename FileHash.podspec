@@ -1,7 +1,48 @@
 require "json"
+require "open3"
 
 package = JSON.parse(File.read(File.join(__dir__, "package.json")))
-engine = (ENV["ZFH_ENGINE"] || "native").downcase
+
+file_hash_package_engine = lambda do
+  app_root = if defined?(Pod::Config)
+    Pod::Config.instance.installation_root.to_s
+  else
+    Dir.pwd
+  end
+  node = ENV.fetch("NODE_BINARY", "node")
+  script = File.join(__dir__, "scripts", "engine-config.js")
+  output, error, status = Open3.capture3(
+    node, script, "--app-root", app_root, "--platform", "ios"
+  )
+  unless status.success?
+    raise "Unable to resolve reactNativeFileHash from #{app_root}: #{error.strip}"
+  end
+
+  JSON.parse(output)
+rescue JSON::ParserError => error
+  raise "Invalid FileHash engine config output: #{error.message}"
+end
+
+file_hash_engine_warning = lambda do |message|
+  if defined?(Pod::UI)
+    Pod::UI.warn(message)
+  else
+    warn(message)
+  end
+end
+
+package_engine_selection = file_hash_package_engine.call
+legacy_engine = ENV["ZFH_ENGINE"]
+engine = (legacy_engine || package_engine_selection.fetch("engine")).downcase
+
+if legacy_engine && package_engine_selection["configured"] &&
+    package_engine_selection["engine"] != engine
+  file_hash_engine_warning.call(
+    "FileHash: ZFH_ENGINE '#{engine}' overrides " +
+    "#{package_engine_selection.fetch("source")} '#{package_engine_selection.fetch("engine")}'."
+  )
+end
+
 zig_ios_xcframework = "third_party/zig-files-hash-prebuilt/ios/ZigFilesHash.xcframework"
 zig_macos_xcframework = "third_party/zig-files-hash-prebuilt/macos/ZigFilesHash.xcframework"
 is_zig = engine == "zig"
@@ -75,7 +116,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.platforms    = { :ios => "13.0", :osx => "10.15" }
-  s.source       = { :git => "https://github.com/Preeternal/react-native-file-hash.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/Preeternal/react-native-file-hash.git", :tag => "v#{s.version}" }
 
   s.swift_version = "5.9"
   native_header_search_paths = "$(inherited) $(PODS_TARGET_SRCROOT)/ios/Engines/Native/Core $(PODS_TARGET_SRCROOT)/third_party/xxhash $(PODS_TARGET_SRCROOT)/third_party/blake3/c"

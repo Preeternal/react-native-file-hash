@@ -1,5 +1,19 @@
 # Releases
 
+## v3.1.0 — Centralized engine configuration
+
+### Changed
+
+- Added centralized engine selection through the consuming app's
+  `reactNativeFileHash` package configuration, with platform-specific overrides.
+
+### Fixed
+
+- Fixed CocoaPods Git source resolution by using the `v<version>` tag format
+  used by the project's releases.
+
+---
+
 ## v3.0.3 — AGP 9 compatibility
 
 ### Android / AGP

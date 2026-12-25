@@ -1,6 +1,6 @@
 {
     "name": "@preeternal/react-native-file-hash",
-    "version": "3.0.3",
+    "version": "3.1.0",
     "description": "Native streaming hash for React Native: MD5, SHA-1/224/256/384/512, XXH3, BLAKE3 (hash/HMAC/keyed). TurboModules, no UI freezes.",
     "main": "./lib/module/index.js",
     "types": "./lib/typescript/src/index.d.ts",
@@ -57,6 +57,7 @@
         "third_party/zig-files-hash-prebuilt/windows/x64/zig_files_hash.lib",
         "app.plugin.js",
         "Package.swift",
+        "scripts/engine-config.js",
         "scripts/spm-autolinking-plugin.js",
         "*.podspec",
         "react-native.config.js",
@@ -87,6 +88,7 @@
         "lint": "eslint \"**/*.{js,cjs,ts,tsx}\"",
         "lint:workflows": "bash scripts/lint-workflows.sh",
         "test": "jest",
+        "test:scripts": "node --test scripts/__tests__/engine-config.test.cjs",
         "release": "release-it --only-version",
         "check:16kb": "cd example/android && ./gradlew :app:assembleRelease && cd ../.. && bash scripts/check-16kb.sh",
         "compare:size:android": "bash scripts/compare-size-android.sh",
