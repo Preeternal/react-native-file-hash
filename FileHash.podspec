@@ -75,7 +75,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.platforms    = { :ios => "13.0", :osx => "10.15" }
-  s.source       = { :git => "https://github.com/Preeternal/react-native-file-hash.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/Preeternal/react-native-file-hash.git", :tag => "v#{s.version}" }
 
   s.swift_version = "5.9"
   native_header_search_paths = "$(inherited) $(PODS_TARGET_SRCROOT)/ios/Engines/Native/Core $(PODS_TARGET_SRCROOT)/third_party/xxhash $(PODS_TARGET_SRCROOT)/third_party/blake3/c"
