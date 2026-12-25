@@ -1,6 +1,6 @@
 # Releases
 
-## v3.1.0 — Centralized engine configuration (Unreleased)
+## v3.1.0 — Centralized engine configuration
 
 ### Changed
 
